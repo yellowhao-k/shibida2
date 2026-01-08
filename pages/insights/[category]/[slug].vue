@@ -3,8 +3,16 @@ import { computed } from 'vue'
 import type { InsightDir } from '~/composables/useContentStore'
 
 const route = useRoute()
-const config = useRuntimeConfig().public
-const contentStore = useContentStore()
+
+let config: any = {}
+let contentStore: any
+try {
+  config = useRuntimeConfig().public
+  contentStore = useContentStore()
+} catch (e) {
+  config = { siteUrl: '' }
+  contentStore = ({ fetchArticle: async () => null, fetchPrevNext: async () => ({ prev: null, next: null }), fetchRelated: async () => [] } as any)
+}
 
 // 分类映射
 const categoryMap: Record<InsightDir, string> = {
@@ -13,54 +21,64 @@ const categoryMap: Record<InsightDir, string> = {
   knowledge: '知识百科'
 }
 
-// ================= 获取文章 =================
-// 先尝试用路由 category，如果无效先传 undefined
+// 解析 route category
 const categoryFromRoute = route.params.category as InsightDir
 const subDir: InsightDir | undefined = ['company','industry','knowledge'].includes(categoryFromRoute)
   ? categoryFromRoute
   : undefined
 
-// ================= 获取文章 =================
-const article = await contentStore.fetchArticle('insights', route.params.slug as string)
-if (!article) {
-  throw createError({ statusCode: 404, statusMessage: '文章未找到' })
-}
+// 使用 useAsyncData 获取文章（SSR-safe）
+const { data: article } = useAsyncData(
+  `insight-${route.params.slug}`,
+  async () => {
+    const a = await contentStore.fetchArticle('insights', route.params.slug as string, subDir)
+    if (!a) throw createError({ statusCode: 404, statusMessage: '文章未找到' })
+    return a
+  }
+)
 
-// ================= 当前分类 =================
-const currentCategory = computed(() => (article._dir as InsightDir) || 'knowledge')
+// current category computed
+const currentCategory = computed(() => (article.value?._dir as InsightDir) || 'knowledge')
 
-// ================= 上下篇 =================
-const prevNext = await contentStore.fetchPrevNext('insights', article._path!, article._dir)
-const prev = prevNext.prev
-const next = prevNext.next
+// prev/next via useAsyncData depending on article
+const { data: prevNext } = useAsyncData(
+  `insight-prevnext-${route.params.slug}`,
+  async () => {
+    if (!article.value) return { prev: null, next: null }
+    return contentStore.fetchPrevNext('insights', article.value._path!, article.value._dir)
+  }
+)
+const prev = computed(() => prevNext.value?.prev)
+const next = computed(() => prevNext.value?.next)
 
-// ================= 相关推荐 =================
-const related = await contentStore.fetchRelated({
-  currentPath: article._path!,
-  section: 'insights',
-  subDir: article._dir,
-  limit: 4
-})
+// related
+const { data: related } = useAsyncData(
+  `insight-related-${route.params.slug}`,
+  async () => {
+    if (!article.value) return []
+    return contentStore.fetchRelated({ currentPath: article.value._path!, section: 'insights', subDir: article.value._dir, limit: 4 })
+  }
+)
 
-// ================= 面包屑 =================
+// 面包屑
 const breadcrumbs = computed(() => [
   { label: '首页', to: '/' },
   { label: '资讯中心', to: '/insights' },
   { label: categoryMap[currentCategory.value], to: `/insights/${currentCategory.value}` },
-  { label: article.title }
+  { label: article.value?.title }
 ])
 
-// ================= SEO JSON-LD =================
-const jsonLd = {
+// json-ld
+const jsonLd = computed(() => ({
   '@context': 'https://schema.org',
   '@type': 'Article',
-  headline: article.title,
-  description: article.description,
-  image: `${config.siteUrl}${article.image}`,
-  datePublished: article.date,
+  headline: article.value?.title,
+  description: article.value?.description,
+  image: article.value ? `${config.siteUrl}${article.value.image}` : undefined,
+  datePublished: article.value?.date,
   author: { '@type': 'Organization', name: config.companyName },
-  mainEntityOfPage: `${config.siteUrl}/insights/${currentCategory.value}/${article.slug}`
-}
+  mainEntityOfPage: article.value ? `${config.siteUrl}/insights/${currentCategory.value}/${article.value.slug}` : undefined
+}))
 </script>
 
 <template>
