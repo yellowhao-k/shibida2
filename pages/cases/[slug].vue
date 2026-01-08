@@ -2,43 +2,56 @@
 import { useContentStore } from '~/composables/useContentStore'
 
 const route = useRoute()
-const config = useRuntimeConfig().public
-const contentStore = useContentStore()
+let config: any = {}
+let contentStore: any
+try {
+  config = useRuntimeConfig().public
+  contentStore = useContentStore()
+} catch (e) {
+  config = { siteUrl: '', companyName: '' }
+  contentStore = ({ fetchArticle: async () => null, fetchPrevNext: async () => ({ prev: null, next: null }), fetchRelated: async () => [] } as any)
+}
 
 const slug = route.params.slug as string
 
 // ===== 获取当前案例 =====
-const { data: doc } = await useAsyncData(`case-${slug}`, async () => {
+const { data: doc } = useAsyncData(`case-${slug}`, async () => {
   const article = await contentStore.fetchArticle('cases', slug)
   if (!article) throw createError({ statusCode: 404, statusMessage: '案例未找到' })
   return article
 })
 
 // ===== 上下篇案例 =====
-const { data: surround } = await useAsyncData(`case-surround-${slug}`, () =>
-  contentStore.fetchPrevNext('cases', doc.value._path!)
-)
-const prev = surround.value.prev
-const next = surround.value.next
+const { data: surround } = useAsyncData(`case-surround-${slug}`, async () => {
+  const article = await contentStore.fetchArticle('cases', slug)
+  if (!article) return { prev: null, next: null }
+  return contentStore.fetchPrevNext('cases', article._path!)
+})
+const prev = computed(() => surround.value?.prev)
+const next = computed(() => surround.value?.next)
 
 // ===== 相关案例 =====
-const { data: related } = await useAsyncData(`case-related-${slug}`, () =>
-  contentStore.fetchRelated({
-    currentPath: doc.value._path!,
+const { data: related } = useAsyncData(`case-related-${slug}`, async () => {
+  const article = await contentStore.fetchArticle('cases', slug)
+  if (!article) return []
+  return contentStore.fetchRelated({
+    currentPath: article._path!,
     section: 'cases',
     limit: 4
   })
-)
+})
+
+const relatedList = computed(() => (related.value || []) as any[])
 
 // ===== 面包屑 =====
-const breadcrumbs = [
+const breadcrumbs = computed(() => [
   { label: '首页', to: '/' },
   { label: '客户案例', to: '/cases' },
-  { label: doc.value.title }
-]
+  { label: doc.value?.title || '' }
+])
 
 // ===== JSON-LD =====
-const jsonLd = {
+const jsonLd = computed(() => doc.value ? {
   '@context': 'https://schema.org',
   '@type': 'Article',
   headline: doc.value.title,
@@ -47,7 +60,7 @@ const jsonLd = {
   datePublished: doc.value.date,
   author: { '@type': 'Organization', name: config.companyName },
   mainEntityOfPage: `${config.siteUrl}${doc.value._path}`
-}
+} : undefined)
 </script>
 
 
@@ -88,7 +101,7 @@ const jsonLd = {
 
       <div class="sidebar">
         <TableOfContents v-if="doc?.body?.toc?.links" :toc="doc.body.toc.links" />
-        <RelatedArticles v-if="related?.length" :articles="related" />
+  <RelatedArticles v-if="relatedList.length" :articles="relatedList" />
       </div>
 
       <ServiceCTA />

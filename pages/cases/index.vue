@@ -7,7 +7,7 @@ const contentStore = useContentStore()
 const pageSize = 4
 
 // ===== 使用公共缓存获取客户案例列表 =====
-const { data: cases, pending } = await useAsyncData('cases-list', async () => {
+const { data: cases, pending } = useAsyncData('cases-list', async () => {
   const list = await contentStore.fetchList({
     section: 'cases',
     onlyFields: ['title', 'description', 'date', 'image', 'slug', 'category']

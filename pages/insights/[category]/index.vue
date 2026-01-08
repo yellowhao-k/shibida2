@@ -39,7 +39,7 @@ const pageSize = 8
 const contentStore = useContentStore()
 
 /** 拉取该分类文章列表（全局缓存） */
-const { data: list } = await useAsyncData(
+const { data: list } = useAsyncData(
   `insights-${current.value}`,
   () => contentStore.fetchList({
     section: 'insights',

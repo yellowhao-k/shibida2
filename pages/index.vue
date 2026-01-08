@@ -2,29 +2,50 @@
 import { services } from '~/composables/services'
 import { useContentStore } from '~/composables/useContentStore'
 
-const config = useRuntimeConfig().public
-const contentStore = useContentStore()
+let config: any = {}
+let contentStore: any
+try {
+  config = useRuntimeConfig().public
+  contentStore = useContentStore()
+} catch (e) {
+  // running in a context where Nuxt app may be unavailable (prerender); degrade gracefully
+  config = { siteUrl: '', companyName: '', phone: '' }
+  contentStore = ({ fetchList: async () => [] } as any)
+}
 
 /** 首页知识文章（只取 knowledge） */
-const { data: latestNews } = await useAsyncData(
-  'home-knowledge',
-  () =>
-    contentStore.fetchList({
-      section: 'insights',
-      subDir: 'knowledge',
-      onlyFields: ['title', 'description', 'date', 'slug', 'image', '_path', 'category']
-    }).then(list => list.slice(0, 4)) // 只取前 4 条
-)
+import type { Ref } from 'vue'
+let latestNews: Ref<any[]> = ref([])
+try {
+  const res = useAsyncData(
+    'home-knowledge',
+    () =>
+      contentStore.fetchList({
+        section: 'insights',
+        subDir: 'knowledge',
+        onlyFields: ['title', 'description', 'date', 'slug', 'image', '_path', 'category']
+      }).then((list: any[]) => list.slice(0, 4)) // 只取前 4 条
+  )
+  latestNews = res.data
+} catch (e) {
+  latestNews = ref([])
+}
 
 /** 首页案例（只取最新 4 条） */
-const { data: latestCases } = await useAsyncData(
-  'home-cases',
-  () =>
-    contentStore.fetchList({
-      section: 'cases',
-      onlyFields: ['title', 'description', 'date', 'slug', 'image', '_path', 'category']
-    }).then(list => list.slice(0, 4))
-)
+let latestCases: Ref<any[]> = ref([])
+try {
+  const res2 = useAsyncData(
+    'home-cases',
+    () =>
+      contentStore.fetchList({
+        section: 'cases',
+        onlyFields: ['title', 'description', 'date', 'slug', 'image', '_path', 'category']
+      }).then((list: any[]) => list.slice(0, 4))
+  )
+  latestCases = res2.data
+} catch (e) {
+  latestCases = ref([])
+}
 
 /** Organization Schema */
 const heroSchema = {

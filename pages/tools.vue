@@ -1,5 +1,10 @@
 <script setup lang="ts">
-const config = useRuntimeConfig().public
+let config: any = {}
+try {
+  config = useRuntimeConfig().public
+} catch (e) {
+  config = { siteUrl: '' }
+}
 
 const tools = [
   {

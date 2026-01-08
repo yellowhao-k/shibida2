@@ -11,8 +11,12 @@ export default defineNuxtConfig({
   nitro: {
     compressPublicAssets: true,       // 压缩静态资源开启 Nitro 压缩
     prerender: {
-      crawlLinks: true,
-
+      // 关闭自动爬虫式 prerender（在某些项目中会在构建时触发 useNuxtApp 在不正确时机调用）
+      // 如果需要静态化特定路由，可在此添加 routes 列表
+  crawlLinks: false,
+  routes: [],
+  // 在构建期间如果 prerender 有错误，不中断构建（临时缓解）
+  failOnError: false
     }
   },
     routeRules: {

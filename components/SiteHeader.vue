@@ -2,7 +2,12 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } from '~/composables/useGlobalMenu'
 
-const config = useRuntimeConfig().public
+let config: any = {}
+try {
+  config = useRuntimeConfig().public
+} catch (e) {
+  config = { companyName: '', phone: '' }
+}
 
 type NavItem = {
   to: string

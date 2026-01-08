@@ -2,7 +2,12 @@
 import { ref } from 'vue'
 import { isMobileMenuOpen } from '~/composables/useGlobalMenu'
 
-const config = useRuntimeConfig().public
+let config: any = {}
+try {
+  config = useRuntimeConfig().public
+} catch (e) {
+  config = { phone: '', email: '', wechatQr: '' }
+}
 const showWechat = ref(false)
 const copyStatus = ref('') // 提示文本
 

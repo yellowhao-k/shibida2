@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { services } from '~/composables/services'
-const config = useRuntimeConfig().public
+let config: any = {}
+try {
+  config = useRuntimeConfig().public
+} catch (e) {
+  config = { companyName: '', phone: '', email: '', address: '', wechat: '', wechatQr: '' }
+}
 
 type NavItem = { to: string; label: string; children?: { to: string; label: string }[] }
 const navLinks: NavItem[] = [

@@ -18,7 +18,7 @@ const runtimeConfig = useRuntimeConfig()
 const contentStore = useContentStore()
 
 // ===== 使用公共缓存获取数据 =====
-const { data: sectionData, pending } = await useAsyncData(
+const { data: sectionData, pending } = useAsyncData(
   'insights-home',
   async () => {
     const results = await Promise.all(
